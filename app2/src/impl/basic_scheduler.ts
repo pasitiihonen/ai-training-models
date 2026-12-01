@@ -1,3 +1,4 @@
+import { MINUTES_PER_DAY } from '../constant'
 import { AbstractScheduler } from '../abstract_scheduler'
 import type { FSRSAlgorithm } from '../algorithm'
 import { TypeConvert } from '../convert'
@@ -76,7 +77,7 @@ export default class BasicScheduler extends AbstractScheduler {
     )
     if (
       scheduled_minutes > 0 &&
-      scheduled_minutes < 1440
+      scheduled_minutes < MINUTES_PER_DAY
     ) {
       nextCard.learning_steps = next_steps
       nextCard.scheduled_days = 0
@@ -88,14 +89,14 @@ export default class BasicScheduler extends AbstractScheduler {
       )
     } else {
       nextCard.state = State.Review
-      if (scheduled_minutes >= 1440) {
+      if (scheduled_minutes >= MINUTES_PER_DAY) {
         nextCard.learning_steps = next_steps
         nextCard.due = date_scheduler(
           this.review_time,
           Math.round(scheduled_minutes) as int,
           false /** true:days false: minute */
         )
-        nextCard.scheduled_days = Math.floor(scheduled_minutes / 1440)
+        nextCard.scheduled_days = Math.floor(scheduled_minutes / MINUTES_PER_DAY)
       } else {
         nextCard.learning_steps = 0
         const interval = this.algorithm.next_interval(

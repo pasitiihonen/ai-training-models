@@ -75,3 +75,5 @@ export const CLAMP_PARAMETERS = (
   ] /** short-term last-stability (exponent) */,
   [0.1, 0.8] /** decay */,
 ]
+
+export const MINUTES_PER_DAY = 1440
