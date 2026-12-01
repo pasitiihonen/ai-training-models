@@ -1,0 +1,108 @@
+# Name is Step x, where x is the last step number in the exercise.
+name: Step 1
+
+# Define how the workflow is triggered.
+on:
+  push:
+    paths:
+      - 'app1/**'
+      - 'app2/**'
+      - 'docs/**'
+
+permissions:
+  contents: write
+  actions: write
+  issues: write
+
+jobs:
+  exercise_checking:
+    name: Start checking
+    uses: ./.github/workflows/exercise-checking.yml
+
+  test_app1:
+    name: Check app1 refactoring
+    runs-on: ubuntu-latest
+    needs: exercise_checking
+    if: needs.exercise_checking.outputs.comment-id != ''
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Check basic_scheduler.ts has no hardcoded 1440
+        run: |
+          if grep -qE '(^|[^[:alnum:]_])1440([^[:alnum:]_]|$)' app1/src/impl/basic_scheduler.ts; then
+            echo "FAIL: app1/src/impl/basic_scheduler.ts still contains the hardcoded value 1440. Extract it into a named constant."
+            exit 1
+          fi
+          echo "PASS: No hardcoded 1440 found in app1/src/impl/basic_scheduler.ts"
+
+      - name: Check typedoc has been updated in app1/package.json
+        run: |
+          if grep -qE '"typedoc":[[:space:]]*"0\.28\.12"' app1/package.json; then
+            echo "FAIL: app1/package.json still has typedoc at version 0.28.12. Update it as specified in the refactoring plan."
+            exit 1
+          fi
+          echo "PASS: typedoc version in app1/package.json is not 0.28.12"
+
+  test_app2:
+    name: Check app2 refactoring
+    runs-on: ubuntu-latest
+    needs: exercise_checking
+    if: needs.exercise_checking.outputs.comment-id != ''
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Check basic_scheduler.ts has no hardcoded 1440
+        run: |
+          if grep -qE '(^|[^[:alnum:]_])1440([^[:alnum:]_]|$)' app2/src/impl/basic_scheduler.ts; then
+            echo "FAIL: app2/src/impl/basic_scheduler.ts still contains the hardcoded value 1440. Extract it into a named constant."
+            exit 1
+          fi
+          echo "PASS: No hardcoded 1440 found in app2/src/impl/basic_scheduler.ts"
+
+      - name: Check typedoc has been updated in app2/package.json
+        run: |
+          if grep -qE '"typedoc":[[:space:]]*"0\.28\.12"' app2/package.json; then
+            echo "FAIL: app2/package.json still has typedoc at version 0.28.12. Update it as specified in the refactoring plan."
+            exit 1
+          fi
+          echo "PASS: typedoc version in app2/package.json is not 0.28.12"
+
+  test_token_files:
+    name: Check token usage files exist
+    runs-on: ubuntu-latest
+    needs: exercise_checking
+    if: needs.exercise_checking.outputs.comment-id != ''
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Check two token files exist in docs/
+        run: |
+          count=$(find docs -maxdepth 1 -name "tokens-*.md" | wc -l)
+          if [ "$count" -lt 2 ]; then
+            echo "FAIL: Expected 2 token usage files in docs/ (e.g. tokens-sonnet.md and tokens-opus.md), found $count."
+            exit 1
+          fi
+          echo "PASS: Found $count token usage file(s) in docs/"
+
+  exercise_passed:
+    name: Exercise passed
+    needs: [exercise_checking, test_app1, test_app2, test_token_files]
+    if: needs.test_app1.result == 'success' && needs.test_app2.result == 'success' && needs.test_token_files.result == 'success'
+    uses: ./.github/workflows/exercise-passed.yml
+    with:
+      module-title: "Available Models"
+      issue-url: ${{ needs.exercise_checking.outputs.issue-url }}
+      issue-number: ${{ needs.exercise_checking.outputs.issue-number }}
+      comment-id: ${{ needs.exercise_checking.outputs.comment-id }}
+
+  exercise_failed:
+    name: Exercise failed
+    needs: [exercise_checking, test_app1, test_app2, test_token_files]
+    if: always() && (needs.test_app1.result == 'failure' || needs.test_app2.result == 'failure' || needs.test_token_files.result == 'failure')
+    uses: ./.github/workflows/exercise-failed.yml
+    with:
+      comment-id: ${{ needs.exercise_checking.outputs.comment-id }}
+      feedback-message: "One or more checks failed. Make sure the hardcoded value `1440` in `basic_scheduler.ts` has been extracted into a named constant, and that `typedoc` in `package.json` has been updated from version `0.28.12` — in both `app1` and `app2`. Also make sure you have saved the `/context` output from both model sessions as `tokens-*.md` files in the `docs/` folder."
